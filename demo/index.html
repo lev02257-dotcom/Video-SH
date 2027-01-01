@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video-SH — демо: видео кодом из браузера</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg:#0f0f16; --panel:#1a1a26; --panel2:#242433; --text:#e8e6f5; --muted:#a7a5bd;
+    --accent:#b39ddb; --accent2:#ffab91; --error:#ffb4ab;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:20px 24px 4px; max-width:1180px; margin:0 auto; }
+  h1 { margin:0 0 6px; font-size:26px; }
+  h1 .logo { color:var(--accent); }
+  p.lead { margin:0 0 8px; color:var(--muted); max-width:820px; line-height:1.5; }
+  code.inline { background:var(--panel2); padding:1px 6px; border-radius:6px; font-family:ui-monospace,Consolas,monospace; }
+  main { max-width:1180px; margin:0 auto; padding:16px 24px 32px; display:grid; grid-template-columns:1.15fr .85fr; gap:20px; }
+  @media (max-width:900px){ main{ grid-template-columns:1fr; } }
+  .card { background:var(--panel); border:1px solid #2c2c40; border-radius:16px; padding:16px; }
+  .card h2 { margin:0 0 10px; font-size:17px; }
+  textarea { width:100%; height:420px; background:#0a0a12; color:var(--text); border:1px solid #33334d; border-radius:10px;
+             padding:12px; font-family:ui-monospace,Consolas,monospace; font-size:13px; line-height:1.45; resize:vertical; }
+  input[type="text"], select { background:#0a0a12; color:var(--text); border:1px solid #33334d; border-radius:8px; padding:8px 10px; width:100%; }
+  label.field { display:block; font-size:13px; color:var(--muted); margin:12px 0 6px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  button { background:var(--panel2); color:var(--text); border:1px solid #3a3a55; border-radius:999px; padding:8px 14px; cursor:pointer; font-size:14px; }
+  button:hover { border-color:var(--accent); }
+  button.primary { background:var(--accent); color:#1b1035; border-color:var(--accent); font-weight:700; }
+  button.warn { border-color:var(--accent2); color:var(--accent2); }
+  button:disabled { opacity:.5; cursor:default; }
+  canvas { display:block; margin:0 auto; background:#000; border-radius:12px; max-width:100%; height:min(68vh, 640px); width:auto; }
+  input[type="range"] { flex:1; accent-color:var(--accent); }
+  .error { display:none; margin-top:10px; background:#3a0d12; border:1px solid #7a2230; color:var(--error); border-radius:10px; padding:10px 12px; font-size:13px; white-space:pre-wrap; }
+  .muted { color:var(--muted); font-size:13px; line-height:1.5; }
+  .time { font-variant-numeric:tabular-nums; color:var(--muted); font-size:13px; min-width:92px; text-align:right; }
+  a.download { color:var(--accent2); font-weight:700; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="logo">▶ Video-SH</span> — демо в браузере</h1>
+  <p class="lead">Это тот же контракт, что использует Android-приложение: нейросеть пишет JavaScript
+  <code class="inline">function draw(ctx, t, w, h)</code>, где <code class="inline">t</code> — секунды от начала ролика.
+  Здесь кадры играют в браузере, а в приложении <b>Video-SH</b> они снимаются покадрово и кодируются в настоящий MP4
+  (с музыкой, если приложена). Поменяйте код слева — видео справа изменится мгновенно.</p>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Код анимации (как от нейросети)</h2>
+    <div class="row" style="margin-bottom:10px">
+      <button data-sample="particles" class="primary">Частицы и текст</button>
+      <button data-sample="balls">Прыгающие шарики</button>
+      <button data-sample="pulse">Пульс в биты музыки</button>
+    </div>
+    <textarea id="code" spellcheck="false"></textarea>
+
+    <label class="field" for="beats">Биты музыки в секундах, через запятую (необязательно — для примера «Пульс»)</label>
+    <input type="text" id="beats" value="0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5">
+
+    <div class="row" style="margin-top:14px">
+      <label class="muted" for="duration">Длительность:</label>
+      <select id="duration" style="width:auto">
+        <option value="3">3 секунды</option>
+        <option value="5" selected>5 секунд</option>
+        <option value="10">10 секунд</option>
+      </select>
+      <button id="apply" class="primary">▶ Применить код</button>
+    </div>
+
+    <div class="error" id="errorBox"></div>
+    <p class="muted">Helpers уже доступны в коде: <code class="inline">clamp, lerp, smoothstep, easeInOut, easeOut, pingpong, rand(seed), mulberry(seed), TAU</code>.
+    В Android-версии этот же код кладётся в MP4, а биты из этого поля берутся из реального аудиофайла.</p>
+  </section>
+
+  <section class="card">
+    <h2>Превью (canvas 720×1280)</h2>
+    <canvas id="c" width="720" height="1280"></canvas>
+    <div class="row" style="margin-top:12px">
+      <button id="playBtn" class="primary">❚❚ Пауза</button>
+      <input type="range" id="scrub" min="0" max="1000" value="0">
+      <span class="time" id="timeLabel">0.0 / 5.0 с</span>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button id="recordBtn" class="warn">● Записать WebM</button>
+      <span id="recordStatus" class="muted"></span>
+    </div>
+    <p class="muted">Запись в браузере идёт в реальном времени (WebM). Android-приложение рендерит покадрово и получает MP4 с любой скоростью устройства — и с аудиодорожкой.</p>
+    <p class="muted">Хотите полный вариант? Соберите Android-приложение из репозитория (GitHub Actions соберёт APK), введите ключ <code class="inline">sk-arena-…</code> с
+    <a class="download" href="https://platform.arena.ai/dashboard/keys" target="_blank" rel="noopener">platform.arena.ai/dashboard/keys</a> — и генерируйте видео из чата.</p>
+  </section>
+</main>
+
+<script>
+// --- Те же helpers, что в Android-шаблоне приложения ---
+var TAU = Math.PI * 2;
+function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+function lerp(a,b,t){ return a + (b - a) * t; }
+function invLerp(a,b,x){ return b === a ? 0 : (x - a) / (b - a); }
+function smoothstep(a,b,x){ var t = clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); }
+function easeInOut(t){ t=clamp(t,0,1); return t<0.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2; }
+function easeOut(t){ t=clamp(t,0,1); return 1-Math.pow(1-t,3); }
+function fract(x){ return x - Math.floor(x); }
+function pingpong(t,d){ if(d<=0) return 0; var c=t%(2*d); return c<d ? c/d : 1-(c-d)/d; }
+function rand(seed){ var x = Math.sin(seed*127.1+311.7)*43758.5453; return x-Math.floor(x); }
+function mulberry(seed){
+  var a = seed >>> 0;
+  return function(){
+    a = (a + 0x6D2B79F5) | 0;
+    var tt = Math.imul(a ^ (a >>> 15), 1 | a);
+    tt = (tt + Math.imul(tt ^ (tt >>> 7), 61 | tt)) ^ tt;
+    return ((tt ^ (tt >>> 14)) >>> 0) / 4294967296;
+  };
+}
+// Явно публикуем helpers на window — compile() ниже забирает их оттуда.
+window.clamp = clamp; window.lerp = lerp; window.invLerp = invLerp;
+window.smoothstep = smoothstep; window.easeInOut = easeInOut; window.easeOut = easeOut;
+window.fract = fract; window.pingpong = pingpong; window.rand = rand; window.mulberry = mulberry;
+
+var SAMPLES = {
+particles: [
+"function draw(ctx, t, w, h) {",
+"  var g = ctx.createLinearGradient(0, 0, 0, h);",
+"  g.addColorStop(0, '#0b1026'); g.addColorStop(1, '#3b1d5e');",
+"  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);",
+"  var rng = mulberry(42);",
+"  for (var i = 0; i < 90; i++) {",
+"    var x = rng() * w, y = rng() * h, r = 1 + rng() * 2.5;",
+"    var tw = 0.5 + 0.5 * Math.sin(t * 2 + i);",
+"    ctx.fillStyle = 'rgba(255,255,255,' + (0.25 + 0.6 * tw).toFixed(3) + ')';",
+"    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();",
+"  }",
+"  var p = easeOut(clamp(t / 1.2, 0, 1));",
+"  ctx.fillStyle = '#ffffff';",
+"  ctx.font = 'bold ' + Math.round(h * 0.09) + 'px sans-serif';",
+"  ctx.textAlign = 'center';",
+"  ctx.fillText('Привет!', w / 2, h * 0.55 + (1 - p) * 40);",
+"}"
+].join('\n'),
+
+balls: [
+"function draw(ctx, t, w, h) {",
+"  ctx.fillStyle = '#101018'; ctx.fillRect(0, 0, w, h);",
+"  var rng = mulberry(7);",
+"  var floor = h * 0.82;",
+"  ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 4;",
+"  ctx.beginPath(); ctx.moveTo(0, floor); ctx.lineTo(w, floor); ctx.stroke();",
+"  var colors = ['#ff8a80','#ffd180','#ffff8d','#ccff90','#8df0ff','#b388ff'];",
+"  for (var i = 0; i < 6; i++) {",
+"    var speed = 1.4 + rng() * 1.6;",
+"    var phase = rng() * 10;",
+"    var bounce = Math.abs(Math.sin(t * speed + phase));",
+"    var x = w * (0.12 + 0.15 * i) + Math.sin(t * 0.7 + i) * 14;",
+"    var y = floor - 30 - bounce * h * 0.38;",
+"    ctx.fillStyle = colors[i];",
+"    ctx.beginPath(); ctx.arc(x, y, 34, 0, TAU); ctx.fill();",
+"  }",
+"  ctx.fillStyle = '#fff'; ctx.font = 'bold ' + Math.round(h*0.055) + 'px sans-serif';",
+"  ctx.textAlign = 'center';",
+"  ctx.fillText('Шарики прыгают по коду', w/2, h*0.16);",
+"}"
+].join('\n'),
+
+pulse: [
+"function draw(ctx, t, w, h) {",
+"  // window.__beats — секунды ударов музыки (в приложении сюда попадают",
+"  // биты из приложенного аудиофайла).",
+"  var beats = window.__beats || [];",
+"  var pulse = 0;",
+"  for (var i = 0; i < beats.length; i++) {",
+"    var dt = t - beats[i];",
+"    if (dt >= 0 && dt < 0.45) pulse = Math.max(pulse, 1 - dt / 0.45);",
+"  }",
+"  var g = ctx.createRadialGradient(w/2, h/2, 0, w/2, h/2, w*0.75);",
+"  g.addColorStop(0, pulse > 0.03 ? '#5e35b1' : '#241a3d');",
+"  g.addColorStop(1, '#0b0b14');",
+"  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);",
+"  var r = w * 0.22 * (1 + 0.35 * pulse);",
+"  ctx.fillStyle = '#ffab91';",
+"  ctx.beginPath(); ctx.arc(w/2, h/2, r, 0, TAU); ctx.fill();",
+"  ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center';",
+"  ctx.font = 'bold ' + Math.round(h*0.06) + 'px sans-serif';",
+"  ctx.fillText('В РИТМ МУЗЫКЕ', w/2, h*0.78);",
+"}"
+].join('\n')
+};
+
+var codeEl = document.getElementById('code');
+var beatsEl = document.getElementById('beats');
+var durationEl = document.getElementById('duration');
+var canvas = document.getElementById('c');
+var ctx = canvas.getContext('2d');
+var scrub = document.getElementById('scrub');
+var timeLabel = document.getElementById('timeLabel');
+var playBtn = document.getElementById('playBtn');
+var errorBox = document.getElementById('errorBox');
+
+var drawFn = null;
+var playing = true;
+var currentT = 0;
+var lastNow = performance.now();
+
+function parseBeats() {
+  return beatsEl.value.split(',').map(function(s){ return parseFloat(s.trim()); })
+    .filter(function(v){ return isFinite(v) && v >= 0; });
+}
+
+function compile() {
+  var code = codeEl.value;
+  var fn;
+  try {
+    fn = new Function('ctx', 't', 'w', 'h',
+      'var clamp=window.clamp, lerp=window.lerp, invLerp=window.invLerp, smoothstep=window.smoothstep,\n' +
+      'easeInOut=window.easeInOut, easeOut=window.easeOut, fract=window.fract, pingpong=window.pingpong,\n' +
+      'rand=window.rand, mulberry=window.mulberry, TAU=Math.PI*2;\n' +
+      code + '\n;return draw(ctx, t, w, h);');
+  } catch (e) {
+    showError('Ошибка в коде: ' + e.message);
+    return;
+  }
+  drawFn = fn;
+  hideError();
+}
+
+function showError(msg){ errorBox.style.display='block'; errorBox.textContent=msg; }
+function hideError(){ errorBox.style.display='none'; }
+
+function drawAt(t) {
+  if (!drawFn) return;
+  window.__beats = parseBeats();
+  try {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawFn(ctx, t, canvas.width, canvas.height);
+  } catch (e) {
+    showError('Ошибка при выполнении draw(): ' + e.message);
+  }
+}
+
+function duration() { return parseFloat(durationEl.value) || 5; }
+
+function loop(now) {
+  var dt = Math.min(0.1, (now - lastNow) / 1000);
+  lastNow = now;
+  if (playing) {
+    currentT = (currentT + dt) % duration();
+  }
+  drawAt(currentT);
+  scrub.value = String(Math.round(currentT / duration() * 1000));
+  timeLabel.textContent = currentT.toFixed(1) + ' / ' + duration().toFixed(1) + ' с';
+  requestAnimationFrame(loop);
+}
+
+document.querySelectorAll('[data-sample]').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    codeEl.value = SAMPLES[btn.getAttribute('data-sample')];
+    compile();
+    currentT = 0;
+  });
+});
+
+document.getElementById('apply').addEventListener('click', function(){ compile(); currentT = 0; });
+beatsEl.addEventListener('change', function(){ drawAt(currentT); });
+
+playBtn.addEventListener('click', function(){
+  playing = !playing;
+  playBtn.textContent = playing ? '❚❚ Пауза' : '▶ Играть';
+});
+
+scrub.addEventListener('input', function(){
+  playing = false;
+  playBtn.textContent = '▶ Играть';
+  currentT = (parseInt(scrub.value, 10) / 1000) * duration();
+  drawAt(currentT);
+  timeLabel.textContent = currentT.toFixed(1) + ' / ' + duration().toFixed(1) + ' с';
+});
+
+// --- Запись WebM в реальном времени (в Android-версии — покадровый MP4) ---
+var recorder = null, chunks = [], recording = false;
+var recordBtn = document.getElementById('recordBtn');
+var recordStatus = document.getElementById('recordStatus');
+recordBtn.addEventListener('click', function(){
+  if (recording) { recorder.stop(); return; }
+  if (!('MediaRecorder' in window)) { recordStatus.textContent = 'MediaRecorder не поддерживается в этом браузере'; return; }
+  chunks = [];
+  var stream = canvas.captureStream(30);
+  var mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+  recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8_000_000 });
+  recorder.ondataavailable = function(e){ if (e.data.size) chunks.push(e.data); };
+  recorder.onstop = function(){
+    recording = false;
+    recordBtn.textContent = '● Записать WebM';
+    var blob = new Blob(chunks, { type: 'video/webm' });
+    var url = URL.createObjectURL(blob);
+    recordStatus.innerHTML = '<a class="download" href="' + url + '" download="video-sh-demo.webm">Скачать записанный ролик (WebM)</a>';
+  };
+  recorder.start(200);
+  recording = true;
+  recordBtn.textContent = '■ Стоп и скачать';
+  recordStatus.textContent = 'Идёт запись ' + duration().toFixed(0) + ' сек… можно нажать «Стоп» раньше.';
+  playing = true; playBtn.textContent = '❚❚ Пауза'; currentT = 0;
+  lastNow = performance.now();
+});
+
+codeEl.value = SAMPLES.particles;
+compile();
+drawAt(0);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

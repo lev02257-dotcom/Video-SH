@@ -1,0 +1,91 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Android SDK packages
+        run: |
+          java -version
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
+          if ! command -v sdkmanager > /dev/null 2>&1; then
+            FOUND="$(find "$SDK_ROOT" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
+            if [ -n "$FOUND" ]; then
+              export PATH="$(dirname "$FOUND"):$PATH"
+            else
+              mkdir -p "$SDK_ROOT/cmdline-tools"
+              curl -sSL -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+              unzip -q /tmp/cmdtools.zip -d "$SDK_ROOT/cmdline-tools"
+              if [ -d "$SDK_ROOT/cmdline-tools/cmdline-tools" ]; then
+                mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
+              fi
+              export PATH="$SDK_ROOT/cmdline-tools/latest/bin:$PATH"
+            fi
+          fi
+          echo "ANDROID_HOME=$SDK_ROOT"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          sdkmanager --version
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          sdkmanager --list_installed | head -40
+
+      - name: Generate Gradle wrapper if missing
+        if: ${{ !hashFiles('gradlew') }}
+        run: gradle wrapper --gradle-version 8.9 --distribution-type bin
+
+      - name: Unit tests
+        shell: bash
+        run: ./gradlew testDebugUnitTest --stacktrace 2>&1 | tee /tmp/build.log
+
+      - name: Assemble debug APK
+        shell: bash
+        run: ./gradlew assembleDebug --stacktrace 2>&1 | tee -a /tmp/build.log
+
+      - name: Stage APK for upload (build/ is gitignored)
+        run: |
+          {
+            echo "--- Stage diagnostics ---"
+            pwd
+            find . -name "*.apk" -not -path "./.git/*" 2>/dev/null | head -20
+            find app/build/outputs -type f 2>/dev/null | head -50
+            ls -la app/build/outputs/apk/debug/ 2>&1 || true
+          } | tee -a /tmp/build.log
+          apk_src="$(find app/build/outputs -name '*.apk' | head -n 1)"
+          echo "Found APK: $apk_src" | tee -a /tmp/build.log
+          cp "$apk_src" ./Video-SH-debug.apk
+          ls -lh ./Video-SH-debug.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Video-SH-debug-apk
+          path: ./Video-SH-debug.apk
+          if-no-files-found: error
+
+      - name: Publish build log to job summary (on failure)
+        if: failure()
+        run: |
+          echo "## Build log tail" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          tail -n 500 /tmp/build.log >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
