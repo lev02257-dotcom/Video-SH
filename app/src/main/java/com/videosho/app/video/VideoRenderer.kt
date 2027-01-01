@@ -11,7 +11,7 @@ import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.os.SystemClock
 import android.util.Base64
-import android.view.View
+import android.view.View.MeasureSpec
 import android.view.ViewGroup
 import android.webkit.WebView
 import android.webkit.WebViewClient
