@@ -55,9 +55,11 @@ jobs:
         run: gradle wrapper --gradle-version 8.9 --distribution-type bin
 
       - name: Unit tests
+        shell: bash
         run: ./gradlew testDebugUnitTest --stacktrace 2>&1 | tee /tmp/build.log
 
       - name: Assemble debug APK
+        shell: bash
         run: ./gradlew assembleDebug --stacktrace 2>&1 | tee -a /tmp/build.log
 
       - name: Stage APK for upload (build/ is gitignored)

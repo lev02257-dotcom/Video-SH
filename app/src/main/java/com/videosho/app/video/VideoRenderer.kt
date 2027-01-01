@@ -11,6 +11,7 @@ import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.os.SystemClock
 import android.util.Base64
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -349,7 +350,7 @@ class VideoRenderer(private val context: Context) {
                             val inputBuffer = encoder.getInputBuffer(inputIndex)!!
                             val toRead = min(
                                 min(chunk, inputBuffer.capacity()).toLong(),
-                                min(maxBytes - sentBytes, raf.length() - raf.filePointer()).coerceAtLeast(0)
+                                min(maxBytes - sentBytes, raf.length() - raf.filePointer).coerceAtLeast(0)
                             )
                             if (toRead <= 0) {
                                 encoder.queueInputBuffer(inputIndex, 0, 0, sentBytes * 1_000_000L / bytesPerSecond, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
@@ -405,6 +406,8 @@ class VideoRenderer(private val context: Context) {
         @Volatile var audioTrack: Int = -1
             private set
         @Volatile private var started: Boolean = false
+
+        val isStarted: Boolean get() = started
 
         fun setVideoFormat(format: MediaFormat) {
             synchronized(lock) {

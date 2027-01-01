@@ -99,7 +99,7 @@ object MediaUtils {
     fun makeThumbnail(context: Context, source: File, isVideo: Boolean): File? {
         val dest = File(cacheDir(context), "thumb_${UUID.randomUUID()}.jpg")
         return try {
-            val bitmap: Bitmap? = if (isVideo) {
+            val rawBitmap: Bitmap? = if (isVideo) {
                 val retriever = MediaMetadataRetriever()
                 try {
                     retriever.setDataSource(source.absolutePath)
@@ -111,7 +111,8 @@ object MediaUtils {
                 }
             } else {
                 BitmapFactory.decodeFile(source.absolutePath)
-            } ?: return null
+            }
+            val bitmap: Bitmap = rawBitmap ?: return null
             val scaled = scaleToMax(bitmap, 480)
             FileOutputStream(dest).use { out -> scaled.compress(Bitmap.CompressFormat.JPEG, 80, out) }
             if (scaled !== bitmap) scaled.recycle()
