@@ -1,0 +1,22 @@
+# Android / Gradle
+.gradle/
+build/
+app/build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Системное
+.DS_Store
+Thumbs.db
+
+# Ключи и секреты — никогда не коммитить
+*.keystore
+keystore.properties
+.env
