@@ -57,19 +57,17 @@ jobs:
       - name: Assemble debug APK
         run: ./gradlew assembleDebug --stacktrace 2>&1 | tee -a /tmp/build.log
 
-      - name: Publish build log to job summary (on failure)
-        if: failure()
-        run: |
-          echo "## Build log tail" >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          tail -n 500 /tmp/build.log >> "$GITHUB_STEP_SUMMARY" || true
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-
       - name: Stage APK for upload (build/ is gitignored)
         run: |
+          {
+            echo "--- Stage diagnostics ---"
+            pwd
+            find . -name "*.apk" -not -path "./.git/*" 2>/dev/null | head -20
+            find app/build/outputs -type f 2>/dev/null | head -50
+            ls -la app/build/outputs/apk/debug/ 2>&1 || true
+          } | tee -a /tmp/build.log
           apk_src="$(find app/build/outputs -name '*.apk' | head -n 1)"
-          echo "Found APK: $apk_src"
-          ls -lh app/build/outputs/apk/debug/ || true
+          echo "Found APK: $apk_src" | tee -a /tmp/build.log
           cp "$apk_src" ./Video-SH-debug.apk
           ls -lh ./Video-SH-debug.apk
 
@@ -79,3 +77,11 @@ jobs:
           name: Video-SH-debug-apk
           path: ./Video-SH-debug.apk
           if-no-files-found: error
+
+      - name: Publish build log to job summary (on failure)
+        if: failure()
+        run: |
+          echo "## Build log tail" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          tail -n 500 /tmp/build.log >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
