@@ -13,11 +13,14 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 1
-        versionName = "1.0"
+        versionName = "1.0.0"
     }
 
     buildTypes {
         release {
+            // Релизный APK для GitHub Releases подписываем debug-ключом:
+            // его можно сразу установить на телефон. Для Google Play понадобится свой релизный ключ.
+            signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
