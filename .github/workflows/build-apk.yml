@@ -10,7 +10,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      issues: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -90,15 +89,3 @@ jobs:
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           tail -n 500 /tmp/build.log >> "$GITHUB_STEP_SUMMARY" || true
           echo '```' >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Report build log to a diagnostic issue (on failure)
-        if: failure()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          {
-            echo "Diagnostic build log for run ${{ github.run_id }} (commit ${{ github.sha }})."
-            echo
-            tail -c 55000 /tmp/build.log
-          } > /tmp/issue-body.md || true
-          gh issue create --repo "${{ github.repository }}" --title "Build log ${{ github.run_id }}" --body-file /tmp/issue-body.md || true
