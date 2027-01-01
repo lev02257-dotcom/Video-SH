@@ -21,12 +21,14 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install Android SDK packages
         run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          java -version
+          sdkmanager --version
+          yes | sdkmanager --licenses > /dev/null || true
           sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          sdkmanager --list_installed | head -40
 
       - name: Generate Gradle wrapper if missing
         if: ${{ !hashFiles('gradlew') }}
